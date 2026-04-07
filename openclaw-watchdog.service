@@ -1,0 +1,12 @@
+[Unit]
+Description=Openclaw watchdog — restarts sidecar when openclaw container restarts
+After=docker.service
+Requires=docker.service
+
+[Service]
+ExecStart=/home/openclaw/app/watchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
