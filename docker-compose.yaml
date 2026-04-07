@@ -1,0 +1,64 @@
+services:
+  coredns:
+    image: coredns/coredns
+    restart: unless-stopped
+    volumes:
+      - ./coredns/Corefile:/Corefile
+    command: -conf /Corefile
+    networks:
+      internal:
+        ipv4_address: 172.20.0.53
+      external: {}
+
+  tinyproxy:
+    build:
+      context: ./tinyproxy
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./tinyproxy/tinyproxy.conf:/tinyproxy.conf
+#      - ./tinyproxy/whitelist:/whitelist
+      - ./tinyproxy/blacklist:/blacklist
+    networks:
+      - internal
+      - external
+
+  openclaw:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    hostname: openclaw
+    restart: unless-stopped
+    dns:
+      - 172.20.0.53
+    volumes:
+      - "${HOME_DIR}:/home/openclaw"
+    networks:
+      - internal
+    depends_on:
+      - tinyproxy
+      - coredns
+
+  sidecar:
+    build:
+      context: ./sidecar
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    network_mode: "service:openclaw"
+    volumes:
+      - ./sidecar/setup.sh:/setup.sh:ro
+      - ./sidecar/proxy.py:/proxy.py:ro
+    command: sh /setup.sh
+    depends_on:
+      - openclaw
+
+networks:
+  internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+          gateway: 172.20.0.1
+  external: {}
